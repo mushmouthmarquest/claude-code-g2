@@ -45,6 +45,9 @@ export interface SpawnOptions {
   model?: string // 'sonnet' | 'opus' | full id; defaults to sonnet
   permissionMode?: PermissionMode
   resume?: boolean
+  // Long-lived subscription OAuth token (from `claude setup-token`).
+  // Injected as CLAUDE_CODE_OAUTH_TOKEN. Never logged.
+  oauthToken?: string
 }
 
 export type ProcEventHandler = (ev: TranscriptEvent) => void
@@ -59,6 +62,7 @@ export class ClaudeCodeProc {
   private permissionMode: PermissionMode
   private onEvent: ProcEventHandler
   private resume: boolean
+  private oauthToken: string | undefined
   // If the current run already emitted a `result` event, the subsequent
   // exit(0) is expected and we suppress the synthetic crash event.
   private sawResult = false
@@ -70,6 +74,7 @@ export class ClaudeCodeProc {
     this.model = opts.model ?? 'sonnet'
     this.permissionMode = opts.permissionMode ?? 'bypassPermissions'
     this.resume = opts.resume ?? false
+    this.oauthToken = opts.oauthToken
     this.onEvent = onEvent
   }
 
@@ -99,6 +104,8 @@ export class ClaudeCodeProc {
 
     const env: NodeJS.ProcessEnv = {
       ...process.env, // let the CLI see its own auth files via HOME
+      // Subscription OAuth token for headless auth (see config.oauthTokenFile).
+      ...(this.oauthToken ? { CLAUDE_CODE_OAUTH_TOKEN: this.oauthToken } : {}),
     }
 
     this.child = spawn(this.claudeBinary, args, {

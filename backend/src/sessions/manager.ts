@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { RuntimeConfig } from '../config.ts'
+import { readOauthToken, type RuntimeConfig } from '../config.ts'
 import type { SseHub } from '../events.ts'
 import { ClaudeCodeProc } from './claudeProc.ts'
 import { SessionStore, type Session, type SessionSummary, type TranscriptEvent } from './store.ts'
@@ -122,6 +122,8 @@ export class SessionManager {
         model: opts.model ?? this.cfg.model,
         permissionMode: this.cfg.permissionMode,
         resume: opts.resume,
+        // Read fresh on every spawn so a rotated token applies without restart.
+        oauthToken: readOauthToken(this.cfg),
       },
       (ev) => this.handleProcEvent(session.id, ev),
     )
