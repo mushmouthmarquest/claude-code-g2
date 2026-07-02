@@ -5,7 +5,7 @@ import { bearerAuth, checkToken, extractToken } from './auth.ts'
 import { SseHub } from './events.ts'
 import { SessionManager } from './sessions/manager.ts'
 import { truncateTranscriptForGlasses } from './sessions/store.ts'
-import { transcribeHandler } from './transcribe.ts'
+import { makeTranscribeHandler } from './transcribe.ts'
 
 // -----------------------------------------------------------------------------
 // Entry point. Wires config → manager → SSE hub → HTTP routes.
@@ -188,7 +188,7 @@ authed.delete('/sessions/:id', (req, res) => {
 authed.post(
   '/transcribe',
   express.raw({ type: '*/*', limit: '15mb' }),
-  transcribeHandler,
+  makeTranscribeHandler(cfg),
 )
 
 app.use('/api', authed)
@@ -210,9 +210,12 @@ app.use((req, res) => {
   res.status(404).json({ error: 'not_found', path: req.path })
 })
 
+// Bind loopback only: the phone reaches the backend through the cloudflared
+// tunnel (which connects locally), so there is no reason to listen on the LAN.
 const PORT = Number(process.env.PORT ?? 8787)
-const server = app.listen(PORT, '0.0.0.0', () => {
-  console.log(`cc-g2-backend listening on http://0.0.0.0:${PORT}`)
+const HOST = process.env.HOST ?? '127.0.0.1'
+const server = app.listen(PORT, HOST, () => {
+  console.log(`cc-g2-backend listening on http://${HOST}:${PORT}`)
 })
 
 // -------- graceful shutdown ---------------------------------------------------

@@ -10,6 +10,7 @@ export interface ProjectEntry {
 
 export type PermissionMode = 'bypassPermissions' | 'acceptEdits' | 'default'
 export type ModelName = 'sonnet' | 'opus' | 'haiku' | string
+export type SttProvider = 'local' | 'openai'
 
 export interface ConfigFile {
   token: string
@@ -19,6 +20,13 @@ export interface ConfigFile {
   permissionMode: PermissionMode
   model: ModelName
   openaiApiKey?: string
+  // --- STT (speech-to-text) -------------------------------------------------
+  // 'local' spawns whisper.cpp (whisper-cli) — free, offline, no API key.
+  // 'openai' keeps the original Whisper API path (requires OPENAI_API_KEY).
+  sttProvider?: SttProvider
+  whisperBinary?: string
+  whisperModelPath?: string
+  sttLanguage?: string
 }
 
 export interface RuntimeConfig extends ConfigFile {
@@ -36,6 +44,7 @@ export const VALID_PERMISSION_MODES: ReadonlySet<PermissionMode> = new Set([
 const CONFIG_DIR = path.join(os.homedir(), '.cc-g2')
 const CONFIG_PATH = path.join(CONFIG_DIR, 'config.json')
 const SESSIONS_PATH = path.join(CONFIG_DIR, 'sessions.json')
+const DEFAULT_WHISPER_MODEL = path.join(CONFIG_DIR, 'models', 'ggml-medium.bin')
 
 function defaultConfig(): ConfigFile {
   const homeCoding = path.join(os.homedir(), 'Desktop', 'Coding Stuff')
@@ -63,6 +72,10 @@ function defaultConfig(): ConfigFile {
     // to the claude CLI.
     permissionMode: 'bypassPermissions',
     model: 'sonnet',
+    sttProvider: 'local',
+    whisperBinary: 'whisper-cli',
+    whisperModelPath: DEFAULT_WHISPER_MODEL,
+    sttLanguage: 'ja',
   }
 }
 
@@ -103,6 +116,24 @@ export function loadConfig(): RuntimeConfig {
   }
   if (!cfg.claudeBinary) {
     cfg.claudeBinary = 'claude'
+    created = true
+  }
+  // Migrate configs that pre-date the STT fields. Default to local whisper.cpp
+  // so no API key is ever required out of the box.
+  if (cfg.sttProvider !== 'local' && cfg.sttProvider !== 'openai') {
+    cfg.sttProvider = 'local'
+    created = true
+  }
+  if (!cfg.whisperBinary) {
+    cfg.whisperBinary = 'whisper-cli'
+    created = true
+  }
+  if (!cfg.whisperModelPath) {
+    cfg.whisperModelPath = DEFAULT_WHISPER_MODEL
+    created = true
+  }
+  if (!cfg.sttLanguage) {
+    cfg.sttLanguage = 'ja'
     created = true
   }
 
@@ -194,6 +225,10 @@ export function saveSettings(cfg: RuntimeConfig, update: SettingsUpdate): Runtim
     claudeBinary: next.claudeBinary,
     permissionMode: next.permissionMode,
     model: next.model,
+    sttProvider: next.sttProvider,
+    whisperBinary: next.whisperBinary,
+    whisperModelPath: next.whisperModelPath,
+    sttLanguage: next.sttLanguage,
   }
   fs.writeFileSync(next.configPath, JSON.stringify(onDisk, null, 2), { mode: 0o600 })
   return next

@@ -87,8 +87,13 @@ ensure_deps() {
 }
 
 ensure_env() {
-  if [[ ! -f "$BACKEND_DIR/.env" ]]; then
-    die "backend/.env missing — copy backend/.env.example to backend/.env and set OPENAI_API_KEY"
+  # backend/.env (OPENAI_API_KEY) is only needed when sttProvider is 'openai'.
+  # The default provider is 'local' (whisper.cpp), which needs no API key.
+  local cfg="$HOME/.cc-g2/config.json"
+  if [[ -f "$cfg" ]] && grep -q '"sttProvider"[[:space:]]*:[[:space:]]*"openai"' "$cfg"; then
+    if [[ ! -f "$BACKEND_DIR/.env" ]]; then
+      die "backend/.env missing — sttProvider=openai requires OPENAI_API_KEY (copy backend/.env.example)"
+    fi
   fi
 }
 
